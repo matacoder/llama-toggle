@@ -1,0 +1,10 @@
+# Build output
+LlamaToggle.exe
+*.pdb
+
+# Runtime config (создаётся при первом запуске из сидов ProfileStore)
+profiles.json
+
+# Temp / test artifacts
+*.tmp
+_*.txt
