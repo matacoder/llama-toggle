@@ -1,0 +1,13 @@
+# Normalize line endings: LF in the repo, native on checkout.
+* text=auto
+
+*.cs       text
+*.md       text
+*.ps1      text
+*.yml      text
+*.manifest text
+
+# Binary assets — never normalize.
+*.ico binary
+*.exe binary
+*.png binary

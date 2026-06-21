@@ -1,121 +1,145 @@
-# LlamaToggle 2.0
+# LlamaToggle
 
-Самодостаточное нативное Windows-приложение для локального сервера `llama.cpp`
-(llama-server) на одной RTX 3090 24GB. **Один `.exe` разворачивает всё сам** — на чистой
-Windows (есть только драйвер GPU) по двойному клику скачивает llama.cpp, NSSM, регистрирует
-сервис, открывает фаервол, тянет модель и управляет ею. Поддерживает **профили моделей** —
-когда выйдет модель лучше Qwen3.6-27B, добавляешь профиль и переключаешься.
+[![build](https://github.com/matacoder/llama-toggle/actions/workflows/ci.yml/badge.svg)](https://github.com/matacoder/llama-toggle/actions/workflows/ci.yml)
+[![release](https://img.shields.io/github/v/release/matacoder/llama-toggle?sort=semver)](https://github.com/matacoder/llama-toggle/releases/latest)
+[![license](https://img.shields.io/github/license/matacoder/llama-toggle)](LICENSE)
 
----
+A tiny, self-contained Windows tray app that **deploys and runs a local
+[llama.cpp](https://github.com/ggml-org/llama.cpp) server by itself** — no
+scripts, no SDK. On a fresh machine (just the GPU driver installed) it downloads
+llama.cpp + the CUDA runtime, downloads NSSM, downloads the model **with a
+visible progress bar**, registers an auto-starting Windows service, opens the
+firewall, and gives you one-click start/stop with live GPU/throughput stats and
+**swappable model profiles**.
 
-## Что умеет
+Built and tuned for a single **RTX 3090 (24 GB)** running a best-in-class model
+at the largest context that fits — switch profiles when a better model ships.
 
-- **Провизионинг с нуля** (кнопка «Установить / Починить»): качает свежий llama.cpp
-  (Windows, CUDA 12, x64) + cudart с GitHub-релизов, качает NSSM, регистрирует
-  автозапускающийся сервис, настраивает фаервол (LAN + Tailscale), стартует и тянет модель.
-  Идемпотентно — повторный запуск докачивает только недостающее (= «Починить»).
-- **Профили моделей** (GUI-редактор): список профилей, выбор активного, добавить/изменить/удалить.
-  Поля: имя, HF repo, квант, контекст, `-ngl`, порт, VRAM, доп. аргументы. «Применить» =
-  остановить → перенастроить сервис под профиль → запустить. Хранится в `profiles.json`.
-- **START / STOP** активного сервиса одним кликом (с подтверждением остановки).
-- **Иконка в трее**, цвет = статус: 🟢 работает · ⚪ остановлен · 🟠 переключение. Двойной клик —
-  показать/скрыть окно. Крестик/сворачивание прячут в трей; выход — из меню трея.
-- **Мониторинг VRAM** (nvidia-smi) с цветной полосой + **занятое место моделями** в `C:\llm\models`
-  (клик открывает папку).
-- **Автозапуск при входе** через Планировщик (`ONLOGON /RL HIGHEST`) — с правами админа,
-  **без запроса UAC при каждом логине**, запуск свёрнутым в трей.
-- **Тёмный нативный UI** (тёмный заголовок окна на Win11).
+UI in **English or Russian** (switchable in-app, default English).
 
 ---
 
-## Файлы
+## Download
 
-### Для запуска — только один файл
-| Файл | Назначение |
-|------|------------|
-| `LlamaToggle.exe` | **Всё приложение.** Манифест UAC и иконка вшиты. .NET Framework 4.x уже в Windows. |
+Grab the latest `LlamaToggle.exe` from
+**[Releases](https://github.com/matacoder/llama-toggle/releases/latest)** — a
+single self-contained executable (UAC manifest and icon embedded; .NET Framework
+4.x ships with Windows). Put it in **its own folder** and run it.
 
-При первом запуске рядом создаётся `profiles.json` (с дефолтным профилем Qwen3.6-27B).
-
-### Для пересборки
-`Config.cs`, `Theme.cs`, `Profile.cs`, `ProfileStore.cs`, `JsonPretty.cs`, `ServiceOps.cs`,
-`NssmManager.cs`, `Provisioner.cs`, `ProvisionForm.cs`, `ProfileEditorForm.cs`, `MainForm.cs`,
-`app.manifest`, `app.ico`, `build.ps1`, `make-icon.ps1`.
-
-### Не в git (см. `.gitignore`)
-`LlamaToggle.exe` (артефакт сборки — собирается через `build.ps1`), `profiles.json`
-(создаётся при первом запуске), `*.tmp`/тест-артефакты.
-
-### `legacy/`
-Исходные PowerShell-скрипты (`setup-qwen36-27b-service.ps1`, `toggle-llama.ps1`), логика
-которых поглощена бинарником. Оставлены как референс; для работы 2.0 не нужны.
+> Unsigned binary: SmartScreen may warn on first run — *More info → Run anyway* —
+> or build it yourself (below). Install in a path **without spaces**.
 
 ---
 
-## Зависимости среды
-- **GPU-драйвер NVIDIA** (для CUDA-сборки llama.cpp и `nvidia-smi`). Всё остальное приложение
-  ставит само.
-- Интернет на первом запуске (скачать llama.cpp ~250 МБ + cudart ~360 МБ + NSSM + модель ~17 ГБ).
+## Features
+
+- **Self-provisioning** ("Install / Repair"): fetches the latest llama.cpp
+  Windows CUDA-12 build + cudart from GitHub Releases and NSSM, **downloads the
+  GGUF model directly from HuggingFace with a progress bar**, registers a
+  crash-restarting auto-start service, opens the firewall (LAN + Tailscale) and
+  starts it. Idempotent — re-running only fetches what's missing.
+- **Runs fully offline at runtime**: the model is passed to llama-server via
+  `-m <local file>`, so a network blip never breaks startup.
+- **Model profiles** (in-app editor, live argument preview): HF repo, quant,
+  context, `-ngl`, port, VRAM and extra flags. "Apply" = stop → reconfigure → start.
+- **Live stats card**: GPU name, VRAM bar, utilization, temperature, power, and
+  **generation speed (tok/s)** read from llama-server's `/metrics`.
+- **One-click start/stop**, system-tray icon coloured by status, hide-to-tray.
+- **Start with Windows** (Task Scheduler `ONLOGON /RL HIGHEST` — elevated, no UAC
+  prompt, starts minimized).
+- **English / Russian UI**, tooltips throughout, dark native Win11 styling.
 
 ---
 
-## Запуск на чистой машине
-1. Положить `LlamaToggle.exe` в `C:\llm\LlamaToggle\` (или куда угодно).
-2. Двойной клик → подтвердить **UAC** (права нужны для сервиса/фаервола; запрос вшит в exe).
-3. Нажать **«Установить / Починить»** → дождаться в окне прогресса загрузки и старта.
-   Первый старт тянет ~17 ГБ модели — сервер ответит после загрузки (следи за логом).
-4. Включить **«Автозапуск при входе»** в меню трея (по желанию).
+## Performance
 
-Эндпоинт после старта: `http://127.0.0.1:8080/v1`
+Measured on this machine (RTX 3090 24 GB, driver default clocks) with the default
+profile — Qwen3.6-27B Q4_K_M, 96k context, Q8 KV cache, MTP speculative decoding:
 
----
+| Metric | Value |
+|--------|-------|
+| Generation | **~53–54 tok/s** |
+| Prompt (prefill) | ~185 tok/s |
+| VRAM used | ~24.0 GB / 24 GB |
 
-## Профили
-- **Активный** профиль выбирается в выпадающем списке; «Применить» перенастраивает сервис.
-- **Добавить / Изменить**: открывает редактор с live-preview итоговой строки аргументов
-  llama-server. **Удалить**: нельзя удалить единственный профиль; сервис и модель не трогаются.
-- Дефолтный профиль (RTX 3090, максимум контекста 128k):
-  `unsloth/Qwen3.6-27B-MTP-GGUF:Q4_K_M`, `-c 131072`, MTP-ускорение, KV q8_0.
-- Профили хранятся в `C:\llm\LlamaToggle\profiles.json` (можно править руками).
-
-> В 24 ГБ помещается одна модель за раз — активен один профиль. Смена профиля с другим repo
-> повлечёт новую загрузку модели.
+Generation throughput is reported live in the app (from `/metrics`). MTP
+speculative decoding is the main reason it lands above the ~30–35 tok/s a 27B Q4
+model would otherwise do on a 3090.
 
 ---
 
-## Кэш моделей
-Модели качаются в **`C:\llm\models`** (через env-переменные сервиса `LLAMA_CACHE`/`HF_HOME`),
-а не в скрытый профиль SYSTEM. Видно в окне, легко удалить/посмотреть размер.
+## Why this model and this config (June 2026)
 
-> **Миграция со старой установки:** сервис, созданный прежним PS-скриптом, кэшировал модель в
-> `C:\Windows\system32\config\systemprofile\.cache`. Первый **«Применить»/«Установить»** в 2.0
-> переустановит сервис с новым кэшем `C:\llm\models` → модель (~17 ГБ) скачается заново, старый
-> кэш останется осиротевшим (удаляется вручную). Это ожидаемо.
+This is a snapshot of "best that fits a 24 GB card right now" — profiles exist so
+you can move on when that changes.
+
+- **Model — `unsloth/Qwen3.6-27B-MTP-GGUF`.** As of June 2026, Qwen3.6-27B is a
+  top open-weights model in the class that fits a single 24 GB GPU. The **MTP**
+  build ships a Multi-Token-Prediction draft head, which llama.cpp uses for
+  **speculative decoding** — a big, free speedup with identical output.
+- **Quant — `Q4_K_M`.** The sweet spot for 24 GB: near-fp16 quality while leaving
+  enough room for a large KV cache. Q5/Q6 wouldn't leave room for 96k context;
+  Q3 loses quality.
+- **Context — 96k (`-c 98304`).** 128k fits but pins VRAM at ~99% with zero
+  headroom (risky for the display / other apps). 96k frees a couple of GB and
+  still covers virtually every real task.
+- **KV cache — Q8 (`-ctk q8_0 -ctv q8_0`).** Halves KV memory vs f16 with
+  negligible quality loss — what makes 96k practical at all.
+- **`-ngl 99 --no-mmap -fa on`.** Everything on the GPU, fully resident (no
+  mmap paging), flash attention on.
+- **Why pin CUDA 12 builds:** the CUDA 13.x Windows builds had a regression at the
+  time; CUDA 12 is stable on the 3090.
+
+When a better model ships, add a profile (HF repo + quant + context), click
+**Apply**, and the app downloads it and reconfigures the service.
 
 ---
 
-## Сборка
-.NET SDK не нужен — `csc.exe` из встроенного .NET Framework, мульти-файл в один exe:
-```powershell
-.\make-icon.ps1   # (опц.) перегенерировать иконку
-.\build.ps1       # собрать LlamaToggle.exe
+## Portable layout
+
+Everything lives next to the executable, so the whole folder is movable:
+
+```
+<folder>\
+├─ LlamaToggle.exe
+├─ profiles.json          # created on first run
+├─ settings.json          # UI language
+├─ llama\                 # llama.cpp + CUDA runtime (downloaded)
+├─ nssm\                  # service manager (downloaded)
+└─ models\                # GGUF files (downloaded)
 ```
 
+> A Windows service stores absolute paths, so if you move the folder, click
+> **Install / Repair** once to re-register the service at the new location.
+
 ---
 
-## Решение проблем
-| Симптом | Причина / решение |
-|---------|-------------------|
-| «Не установлено» | Нажми «Установить / Починить». |
-| Загрузка llama.cpp падает (403) | GitHub rate-limit. Подожди час или положи zip в `C:\llm` вручную. |
-| Долго «загрузка модели…» | Норма при первом старте — ~17 ГБ. Статус станет «Работает» после `/health`. |
-| VRAM: N/A | `nvidia-smi` не в PATH. На start/stop не влияет. |
-| Не вижу окно после автозапуска | Норма — оно в трее. Двойной клик по иконке. |
+## Build from source
 
-## Ручное управление
+No .NET SDK — compiles with `csc.exe` from the in-box .NET Framework, to one exe:
+
 ```powershell
-Start-Service <ServiceName>      # запустить
-Stop-Service  <ServiceName>      # остановить
-Get-Service   <ServiceName>      # статус
-& C:\llm\nssm\nssm-2.24\win64\nssm.exe dump <ServiceName>   # увидеть аргументы и env
+.\make-icon.ps1   # (optional) regenerate app.ico
+.\build.ps1       # produce LlamaToggle.exe
 ```
+
+CI builds the same way on every push; tagging `v*` builds and attaches the exe to
+a GitHub Release (`.github/workflows/`).
+
+---
+
+## Requirements
+- Windows 10/11, **NVIDIA GPU driver** (CUDA build + `nvidia-smi`).
+- Internet on first run (llama.cpp ~250 MB + cudart ~360 MB + NSSM + the model).
+
+## Troubleshooting
+| Symptom | Cause / fix |
+|---------|-------------|
+| "Not installed — click Install" | Click **Install / Repair**. |
+| GitHub/HF download fails (403/SSL) | Transient network/rate limit — retry; partial files are cleaned up. |
+| Long model download | First run pulls ~17 GB — the progress bar shows it. |
+| GPU: N/A | `nvidia-smi` not on PATH; does not affect start/stop. |
+| No window after autostart | By design — it's in the tray. Double-click the icon. |
+
+## License
+[MIT](LICENSE) © 2026 Denis Matakov

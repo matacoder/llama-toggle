@@ -2,8 +2,16 @@
 LlamaToggle.exe
 *.pdb
 
-# Runtime config (создаётся при первом запуске из сидов ProfileStore)
+# Runtime config (created on first run)
 profiles.json
+settings.json
+
+# Provisioned data living next to the exe (portable layout) — never commit
+/llama/
+/nssm/
+/models/
+*.zip
+*.log
 
 # Temp / test artifacts
 *.tmp

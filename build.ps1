@@ -4,7 +4,7 @@ $csc = "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe"
 $dir = $PSScriptRoot
 
 $sources = @(
-  'Config.cs','Theme.cs','Profile.cs','ProfileStore.cs','JsonPretty.cs',
+  'Config.cs','Theme.cs','Lang.cs','Settings.cs','Profile.cs','ProfileStore.cs','JsonPretty.cs',
   'ServiceOps.cs','NssmManager.cs','Provisioner.cs',
   'ProvisionForm.cs','ProfileEditorForm.cs','MainForm.cs'
 ) | ForEach-Object { Join-Path $dir $_ }
@@ -22,5 +22,9 @@ $sources = @(
     /reference:System.IO.Compression.FileSystem.dll `
     $sources
 
-if ($LASTEXITCODE -eq 0) { Write-Host "OK -> $dir\LlamaToggle.exe" -ForegroundColor Green }
-else { Write-Host "Build failed ($LASTEXITCODE)" -ForegroundColor Red }
+if ($LASTEXITCODE -eq 0) {
+    Write-Host "OK -> $dir\LlamaToggle.exe" -ForegroundColor Green
+} else {
+    Write-Host "Build failed ($LASTEXITCODE)" -ForegroundColor Red
+    exit 1
+}
